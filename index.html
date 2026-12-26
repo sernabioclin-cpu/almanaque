@@ -43,12 +43,13 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .tabs svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tabs [aria-current=page]{background:#fff;color:#1b1f22}
 #reloj{background:rgb(0 0 0/.3);font-variant-numeric:tabular-nums}
+#bHoja{color:#fff;text-decoration:none;padding:0 12px}
 main{max-width:1280px;margin:auto;padding:6px max(16px,2vw) 48px}
 .barra-av{display:flex;align-items:center;gap:12px;max-width:1280px;margin:0 auto 8px;padding:8px 16px;background:#ffe07a;color:#1d1a12;font-weight:600;font-size:15px;line-height:1.35}.barra-av span{flex:1}.barra-av .bt{background:#fff}
 @media(max-width:1020px){.tabs{position:fixed;z-index:20;inset:auto 0 0;border-radius:0;background:var(--papel);color:var(--tinta);justify-content:space-around;padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));box-shadow:0 -1px 0 var(--raya)}
 .tabs button{flex-direction:column;gap:1px;font-size:13px;padding:5px 8px;flex:1;color:var(--tenue);min-height:52px}.tabs [aria-current=page]{background:none;color:var(--tinta);box-shadow:inset 0 3px var(--a);border-radius:0}
 main{padding-bottom:112px}}
-@media(max-width:480px){.top{gap:2px}.top .pri{width:44px;padding:0;margin-left:4px}.top .pri span{display:none}}
+@media(max-width:480px){.top{gap:2px}.top .pri{width:44px;padding:0;margin-left:4px}.top .pri span,#bHoja span{display:none}#bHoja{width:44px;padding:0}.top h1{font-size:23px}}
 </style>
 <header class="top">
   <h1>Almanaque</h1>
@@ -59,6 +60,7 @@ main{padding-bottom:112px}}
     <button data-v="enfoque"><svg viewBox="0 0 24 24"><path d="M3 19h18M6 19a6 6 0 0 1 12 0M12 5v4M4.5 10.5l2 2M19.5 10.5l-2 2"/></svg>Enfoque</button>
   </nav>
   <button class="bt" id="reloj" hidden></button>
+  <a class="bt" id="bHoja" target="_blank" rel="noopener" title="Abrir mi hoja de Google" aria-label="Abrir mi hoja de Google" hidden><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.5h16M4 14.8h16M10 9.5V20"/></svg><span>Mi hoja</span></a>
   <button class="ic" id="bBuscar" aria-label="Buscar notas"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg></button>
   <button class="ic" id="bAjustes" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
   <button class="bt pri" id="bNueva" aria-label="Nueva nota"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Nueva nota</span></button>
@@ -574,7 +576,7 @@ const COLORES = ['Sin color', 'Lavanda', 'Salvia', 'Uva', 'Flamenco', 'Plátano'
 const CAMPOS_N = ['t', 'd', 'f', 'h', 'u', 'hf', 'p', 'cal', 'c', 'pin', 'ok', 'rep', 'l', 'gen', 'cr'];
 const LS = { lee(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, pon(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 const DB = {
-  m: new Map(), modo: 'sin', con: null, cola: [], rev: 0, cals: [], cal0: '', est: '', falla: 0, ult: 0, seq: 0,
+  m: new Map(), modo: 'sin', con: null, cola: [], rev: 0, cals: [], cal0: '', hoja: '', est: '', falla: 0, ult: 0, seq: 0,
   abrir() {
     const h = location.hash.match(/^#c=(.+)$/); if (h) { try { history.replaceState(null, '', location.pathname); } catch { location.hash = ''; } }
     this.con = LS.lee('almanaque.con');
@@ -586,7 +588,7 @@ const DB = {
   codigo(s) { const x = String(s).trim().match(/([\w-]{20,})\.([0-9a-f]{20,})$/i); return x && { i: x[1], k: x[2] }; },
   arranca() {
     this.modo = 'nube'; const d = LS.lee('almanaque.datos'); this.cola = (LS.lee('almanaque.cola') || []).map(o => ({ ...o, v: 0 }));
-    if (d) { this.rev = d.rev; this.cals = d.cals || []; this.cal0 = d.cal0 || ''; this.m = new Map(d.docs); }
+    if (d) { this.rev = d.rev; this.cals = d.cals || []; this.cal0 = d.cal0 || ''; this.hoja = d.hoja || ''; this.m = new Map(d.docs); }
     for (const o of this.cola) o.t === 'pon' ? this.m.set(o.id, { k: 'n', ...this.m.get(o.id), ...o.c }) : o.t === 'quita' ? this.m.delete(o.id) : this.m.set(o.t, o.v); /* lo que aún no se envía */
     pintar(); this.envia();
   },
@@ -596,14 +598,14 @@ const DB = {
   },
   /* prueba la conexión y, si había notas guardadas solo en este aparato, las sube */
   async conecta(con) {
-    let r; try { r = await this.pide({ rev: 0, jalar: true }, con); } catch { throw Error('No se pudo llegar a su hoja. Revise que la aplicación web esté publicada para "Cualquier persona" y que haya internet.'); }
+    let r; try { r = await this.pide({ rev: 0, jalar: true, sh: 1 }, con); } catch { throw Error('No se pudo llegar a su hoja. Revise que la aplicación web esté publicada para "Cualquier persona" y que haya internet.'); }
     if (r.error === 'clave') throw Error('Ese código ya no es válido. Cree uno nuevo desde el menú Almanaque de su hoja.'); if (r.error) throw Error(r.error === 'ocupado' ? 'La hoja está ocupada. Intente en un minuto.' : r.error);
     const mias = this.modo === 'local' ? [...this.m].filter(([, v]) => v.k === 'n') : [];
-    this.con = con; LS.pon('almanaque.con', con); this.modo = 'nube'; this.m = new Map(); this.cola = []; this.rev = 0; this.recibe(r, []);
+    this.con = con; LS.pon('almanaque.con', con); this.modo = 'nube'; this.m = new Map(); this.cola = []; this.rev = 0; this.hoja = ''; this.recibe(r, []);
     mias.forEach(([id, v]) => this.pon(id, v)); LS.pon('almanaque', null); pintar();
   },
   local() { this.modo = 'local'; this.m = new Map(Object.entries(LS.lee('almanaque') || {})); pintar(); },
-  olvida() { ['con', 'datos', 'cola'].forEach(k => LS.pon('almanaque.' + k, null)); this.con = null; this.m = new Map(); this.cola = []; this.rev = 0; this.est = ''; this.local(); },
+  olvida() { ['con', 'datos', 'cola'].forEach(k => LS.pon('almanaque.' + k, null)); this.con = null; this.m = new Map(); this.cola = []; this.rev = 0; this.hoja = ''; this.est = ''; this.local(); },
   pon(id, v) {
     const a = this.m.get(id); if (v) this.m.set(id, v); else this.m.delete(id);
     if (this.modo !== 'nube') { if (!LS.pon('almanaque', Object.fromEntries(this.m))) avisa('Este navegador no deja guardar. Use "Guardar copia" en Ajustes.'); return; }
@@ -617,13 +619,13 @@ const DB = {
     this.cola.push(o); this.guardaCola(); this.pronto();
   },
   guardaCola() { LS.pon('almanaque.cola', this.cola); },
-  guardaDatos() { LS.pon('almanaque.datos', { rev: this.rev, cals: this.cals, cal0: this.cal0, docs: [...this.m] }); },
+  guardaDatos() { LS.pon('almanaque.datos', { rev: this.rev, cals: this.cals, cal0: this.cal0, hoja: this.hoja, docs: [...this.m] }); },
   pronto() { clearTimeout(this.tp); this.tp = setTimeout(() => this.envia(), 500); },
   async envia(todo) {
     if (this.modo !== 'nube' || this.oc || (this.est === 'clave' && !todo)) return; this.oc = true;
     const ops = this.cola.filter(o => !o.esp || o.esp <= Date.now()).slice(0, 12); ops.forEach(o => o.v = 1);
     try {
-      const r = await this.pide({ rev: todo ? 0 : this.rev, jalar: true, todo: !!todo, ops: ops.map(({ v, n, esp, ...o }) => o.t === 'foco' || o.t === 'cfg' ? { t: o.t, v: this.m.get(o.t) || {} } : o) });
+      const r = await this.pide({ rev: todo ? 0 : this.rev, jalar: true, todo: !!todo, ...(this.hoja ? {} : { sh: 1 }), ops: ops.map(({ v, n, esp, ...o }) => o.t === 'foco' || o.t === 'cfg' ? { t: o.t, v: this.m.get(o.t) || {} } : o) });
       if (r.error) throw { e: r.error };
       this.cola = this.cola.filter(o => !ops.includes(o)); this.guardaCola(); this.falla = 0; this.est = r.aviso || ''; this.ult = Date.now(); this.recibe(r, ops);
     } catch (e) { ops.forEach(o => o.v = 0); this.falla++; this.est = e?.e === 'clave' ? 'clave' : e?.e && e.e !== 'ocupado' ? 'La hoja respondió: ' + e.e : ''; this.ult = Date.now(); console.warn(e); }
@@ -642,7 +644,7 @@ const DB = {
     for (const id of r.bajas) if (!this.cola.some(o => o.t === 'pon' && o.id === id)) { this.m.delete(id); cambio = true; }
     if (r.pr && !this.cola.some(o => o.t === 'cfg')) { this.m.set('cfg', { pr: r.pr }); cambio = true; }
     if (r.foco && !this.cola.some(o => o.t === 'foco')) { this.m.set('foco', r.foco); cambio = true; }
-    this.rev = r.rev; this.cals = r.cals; this.cal0 = r.cal0; this.guardaDatos(); if (cambio) pintar();
+    this.rev = r.rev; this.cals = r.cals; this.cal0 = r.cal0; if (/^[\w-]{20,}#gid=\d+$/.test(r.hoja || '')) this.hoja = r.hoja; this.guardaDatos(); if (cambio) pintar();
   },
   late() { if (this.modo !== 'nube' || document.hidden || this.oc) return; const e = Date.now() - this.ult, l = this.cola.some(o => !o.esp || o.esp <= Date.now()); if (this.falla ? e > Math.min(60, 4 * 2 ** this.falla) * 1000 : l || e > 25000) this.envia(); }
 };
@@ -651,6 +653,7 @@ addEventListener('online', () => { DB.falla = 0; DB.envia(); });
 function barra() {
   const o = $('#aviso'), n = DB.cola.length, cl = DB.est === 'clave', t = cl ? 'La clave de su hoja cambió. Vuelva a conectar este aparato.' : DB.est ? DB.est : DB.falla > 1 ? `Sin conexión con su hoja. ${n ? `${n === 1 ? '1 cambio espera' : n + ' cambios esperan'} y se ${n === 1 ? 'enviará solo' : 'enviarán solos'}.` : 'Ve lo último que se recibió.'}` : '';
   o.hidden = !t && !DB.msj; o.firstElementChild.textContent = DB.msj || t; const b = o.lastElementChild; b.hidden = !!DB.msj; b.textContent = cl ? 'Conectar' : 'Reintentar'; b.onclick = () => cl ? abreCon() : DB.envia(true);
+  const s = $('#bHoja'); s.hidden = !(DB.modo === 'nube' && DB.hoja); if (!s.hidden) s.href = 'https://docs.google.com/spreadsheets/d/' + DB.hoja.replace('#', '/edit#');
 }
 const notas = () => [...DB.m].filter(([, v]) => v.k === 'n').map(([id, v]) => ({ id, ...v }));
 const nota = id => { const v = DB.m.get(id); return v && { id, ...v }; };
