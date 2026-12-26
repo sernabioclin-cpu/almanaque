@@ -579,7 +579,7 @@ const DB = {
     const h = location.hash.match(/^#c=(.+)$/); if (h) { try { history.replaceState(null, '', location.pathname); } catch { location.hash = ''; } }
     this.con = LS.lee('almanaque.con');
     const nuevo = h && this.codigo(h[1]);
-    if (nuevo) return this.conecta(nuevo).catch(e => { if (this.con) this.arranca(); else { this.local(); abreCon(e.message, h[1]); } });
+    if (nuevo) { this.msj = 'Conectando con su hoja y trayendo sus notas. La primera vez puede tardar medio minuto.'; if (!this.con) this.local(); barra(); return this.conecta(nuevo).finally(() => { this.msj = ''; barra(); }).catch(e => { if (this.con) this.arranca(); else { this.local(); abreCon(e.message, h[1]); } }); }
     if (this.con) return this.arranca();
     this.local(); if (!LS.lee('almanaque.solo')) abreCon();
   },
@@ -650,7 +650,7 @@ setInterval(() => DB.late(), 2000);
 addEventListener('online', () => { DB.falla = 0; DB.envia(); });
 function barra() {
   const o = $('#aviso'), n = DB.cola.length, cl = DB.est === 'clave', t = cl ? 'La clave de su hoja cambió. Vuelva a conectar este aparato.' : DB.est ? DB.est : DB.falla > 1 ? `Sin conexión con su hoja. ${n ? `${n === 1 ? '1 cambio espera' : n + ' cambios esperan'} y se ${n === 1 ? 'enviará solo' : 'enviarán solos'}.` : 'Ve lo último que se recibió.'}` : '';
-  o.hidden = !t; o.firstElementChild.textContent = t; const b = o.lastElementChild; b.textContent = cl ? 'Conectar' : 'Reintentar'; b.onclick = () => cl ? abreCon() : DB.envia(true);
+  o.hidden = !t && !DB.msj; o.firstElementChild.textContent = DB.msj || t; const b = o.lastElementChild; b.hidden = !!DB.msj; b.textContent = cl ? 'Conectar' : 'Reintentar'; b.onclick = () => cl ? abreCon() : DB.envia(true);
 }
 const notas = () => [...DB.m].filter(([, v]) => v.k === 'n').map(([id, v]) => ({ id, ...v }));
 const nota = id => { const v = DB.m.get(id); return v && { id, ...v }; };
